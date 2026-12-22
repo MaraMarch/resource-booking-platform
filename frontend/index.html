@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Платформа бронирования ресурсов</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+      color: #f7fafc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 20px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+
+    .header {
+      background: rgba(45, 55, 72, 0.9);
+      border: 1px solid #4a5568;
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .header h1 { font-size: 1.5rem; color: #63b3ed; margin-bottom: 4px; }
+    .header p { font-size: 0.9rem; color: #a0aec0; }
+
+    .header-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    select, input {
+      background: #1a202c;
+      color: #f7fafc;
+      border: 1px solid #4a5568;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: #4a5568;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .tab-btn:hover { background: #5a6578; }
+    .tab-btn.active { background: #3182ce; }
+
+    .panel {
+      background: rgba(45, 55, 72, 0.85);
+      border: 1px solid #4a5568;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .panel h2 { font-size: 1.15rem; color: #90cdf4; margin-bottom: 14px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .resources-list { display: flex; flex-direction: column; gap: 10px; }
+    .resource-card {
+      background: #1a202c;
+      border: 1px solid #4a5568;
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .resource-card:hover { border-color: #63b3ed; }
+    .resource-card.selected { border-color: #63b3ed; background: #233044; }
+    .resource-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+    .resource-meta { font-size: 0.85rem; color: #a0aec0; }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .slot-item {
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 0.85rem;
+      border: 1px solid transparent;
+    }
+    .slot-free { background: rgba(72, 187, 120, 0.15); border-color: #48bb78; color: #9ae6b4; }
+    .slot-pending { background: rgba(236, 201, 75, 0.15); border-color: #ecc94b; color: #faf089; }
+    .slot-busy { background: rgba(245, 101, 101, 0.15); border-color: #f56565; color: #feb2b2; }
+
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #cbd5e0; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin-top: 10px; color: #cbd5e0; }
+
+    .btn {
+      background: #3182ce;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .btn:hover { background: #2b6cb0; }
+    .btn-warn { background: #d69e2e; }
+    .btn-warn:hover { background: #b7791f; }
+    .btn-danger { background: #e53e3e; }
+    .btn-danger:hover { background: #c53030; }
+    .btn-success { background: #38a169; }
+    .btn-success:hover { background: #2f855a; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    .notice {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .notice.ok { display: block; background: rgba(72, 187, 120, 0.2); border: 1px solid #48bb78; color: #c6f6d5; }
+    .notice.err { display: block; background: rgba(245, 101, 101, 0.2); border: 1px solid #f56565; color: #fed7d7; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #4a5568; text-align: left; }
+    th { color: #90cdf4; font-weight: 600; }
+
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; }
+    .badge-confirmed { background: rgba(72, 187, 120, 0.2); color: #9ae6b4; }
+    .badge-pending { background: rgba(236, 201, 75, 0.2); color: #faf089; }
+    .badge-cancelled { background: rgba(160, 174, 192, 0.2); color: #cbd5e0; }
+    .badge-expired { background: rgba(245, 101, 101, 0.2); color: #feb2b2; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: #1a202c;
+      border: 1px solid #4a5568;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-val { font-size: 1.8rem; font-weight: 700; color: #63b3ed; }
+    .kpi-lbl { font-size: 0.85rem; color: #a0aec0; margin-top: 4px; }
+
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Платформа бронирования ресурсов</h1>
+        <p>Управление расписанием (MongoDB Replica Set) и потоковая аналитика (RabbitMQ + ClickHouse)</p>
+      </div>
+      <div class="header-controls">
+        <label style="font-size:0.85rem; color:#a0aec0;">Пользователь:
+          <select id="userSelect"></select>
+        </label>
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab('booking', this)">Бронирование</button>
+          <button class="tab-btn" onclick="switchTab('my', this)">Заявки</button>
+          <button class="tab-btn" onclick="switchTab('analytics', this)">Аналитика</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ВКЛАДКА 1: БРОНИРОВАНИЕ -->
+    <section id="tab-booking">
+      <div class="grid-2">
+        <div class="panel">
+          <h2>1. Выбор ресурса</h2>
+          <div id="resourcesList" class="resources-list">Загрузка ресурсов...</div>
+        </div>
+
+        <div class="panel">
+          <h2>2. Расписание и оформление заявки</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="dateInput">Дата</label>
+              <input type="date" id="dateInput" />
+            </div>
+            <button class="btn btn-sm" style="margin-top:18px;" onclick="loadAvailability()">Обновить слоты</button>
+          </div>
+
+          <div id="selectedResourceTitle" style="margin-top:12px; font-weight:600; color:#cbd5e0;"></div>
+          <div id="slotsGrid" class="slots-grid"></div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="startHour">Начало</label>
+              <select id="startHour"></select>
+            </div>
+            <div class="form-group">
+              <label for="endHour">Окончание</label>
+              <select id="endHour"></select>
+            </div>
+            <div class="form-group" style="flex:1; min-width:160px;">
+              <label for="purposeInput">Цель бронирования</label>
+              <input type="text" id="purposeInput" value="Рабочее совещание" />
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="requireConfirm" />
+            <label for="requireConfirm">Создать как заявку с подтверждением (таймаут 90 сек)</label>
+          </div>
+
+          <div class="form-row" style="margin-top:14px;">
+            <button class="btn" onclick="createBooking()">Забронировать</button>
+            <button class="btn btn-warn" onclick="runConcurrencyTest()">Тест конкуренции (10 запросов сразу)</button>
+          </div>
+
+          <div id="bookingNotice" class="notice"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 2: ЗАЯВКИ -->
+    <section id="tab-my" class="hidden">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h2>Список бронирований и управление статусами</h2>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="statusFilter" onchange="loadBookings()">
+              <option value="">Все статусы</option>
+              <option value="confirmed">Подтверждена</option>
+              <option value="pending">Ожидает подтверждения</option>
+              <option value="cancelled">Отменена</option>
+              <option value="expired">Просрочена</option>
+            </select>
+            <button class="btn btn-sm" onclick="loadBookings()">Обновить</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Код</th>
+                <th>Пользователь</th>
+                <th>Ресурс</th>
+                <th>Дата и время</th>
+                <th>Цель</th>
+                <th>Статус</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 3: АНАЛИТИКА -->
+    <section id="tab-analytics" class="hidden">
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h2>Показатели загрузки и использования ресурсов (ClickHouse)</h2>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="analyticsDays" onchange="loadAnalytics()">
+              <option value="1">За последние 24 часа</option>
+              <option value="7">За 7 дней</option>
+              <option value="30" selected>За 30 дней</option>
+            </select>
+            <button class="btn btn-sm" onclick="loadAnalytics()">Обновить отчёт</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="margin-top:14px;">
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiTotal">0</div>
+            <div class="kpi-lbl">Всего заявок</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiHours">0 ч</div>
+            <div class="kpi-lbl">Подтверждённое время</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiCancelRate">0%</div>
+            <div class="kpi-lbl">Доля отмен и просрочек</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiConflicts">0</div>
+            <div class="kpi-lbl">Отклонено конфликтов</div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="panel" style="background:#1a202c; margin-bottom:0;">
+            <h2>Загрузка ресурсов (часы и отмены)</h2>
+            <canvas id="resourceChart"></canvas>
+          </div>
+          <div class="panel" style="background:#1a202c; margin-bottom:0;">
+            <h2>Популярность временных интервалов</h2>
+            <canvas id="hoursChart"></canvas>
+          </div>
+        </div>
+
+        <h2 style="margin-top:20px;">Журнал событий в ClickHouse (через RabbitMQ)</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Время события</th>
+                <th>Событие</th>
+                <th>Ресурс</th>
+                <th>Пользователь</th>
+                <th>Интервал</th>
+                <th>Примечание</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

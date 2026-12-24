@@ -159,43 +159,6 @@ async function createBooking() {
   await loadAvailability();
 }
 
-async function runConcurrencyTest() {
-  const date = document.getElementById("dateInput").value;
-  const startHour = Number(document.getElementById("startHour").value);
-  const endHour = Number(document.getElementById("endHour").value);
-  if (endHour <= startHour) {
-    showNotice("Выберите корректный интервал для теста.", true);
-    return;
-  }
-
-  showNotice("Отправка 10 одновременных запросов на один слот...");
-  const requests = Array.from({ length: 10 }, (_, idx) =>
-    fetch(`${BOOKING_API}/api/bookings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: `u-test-${idx + 1}`,
-        resource_id: selectedResourceId,
-        date,
-        start_hour: startHour,
-        end_hour: endHour,
-        purpose: `Конкурентная заявка #${idx + 1}`,
-        auto_confirm: true
-      })
-    })
-  );
-
-  const responses = await Promise.all(requests);
-  const okCount = responses.filter(r => r.status === 201).length;
-  const conflictCount = responses.filter(r => r.status === 409).length;
-
-  showNotice(
-    `Тест конкуренции завершён: успешно создано = ${okCount}, отклонено (409 Conflict) = ${conflictCount}.`,
-    okCount === 0
-  );
-  await loadAvailability();
-}
-
 async function loadBookings() {
   const status = document.getElementById("statusFilter").value;
   const url = status ? `${BOOKING_API}/api/bookings?status=${status}` : `${BOOKING_API}/api/bookings`;
@@ -256,6 +219,11 @@ async function loadAnalytics() {
     fetch(`${ANALYTICS_API}/api/analytics/popular-hours?days=${days}`),
     fetch(`${ANALYTICS_API}/api/analytics/recent-events?limit=15`)
   ]);
+
+  if (!sumRes.ok || !resLoadRes.ok || !hoursRes.ok || !eventsRes.ok) {
+    console.error("Ошибка загрузки аналитики");
+    return;
+  }
 
   const summary = await sumRes.json();
   const resourceLoad = await resLoadRes.json();

@@ -2,7 +2,7 @@ services:
   mongo1:
     image: mongo:7
     container_name: cp-mongo1
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
     ports:
       - "27017:27017"
     volumes:
@@ -19,7 +19,7 @@ services:
   mongo2:
     image: mongo:7
     container_name: cp-mongo2
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
     ports:
       - "27018:27017"
     volumes:
@@ -36,7 +36,7 @@ services:
   mongo3:
     image: mongo:7
     container_name: cp-mongo3
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
     ports:
       - "27019:27017"
     volumes:

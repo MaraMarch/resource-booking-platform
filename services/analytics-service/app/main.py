@@ -46,7 +46,7 @@ async def get_summary(days: int = Query(default=30, ge=1, le=365)):
         client = get_ch_client()
         sql = f"""
             SELECT
-                countIf(event_type IN ('created', 'confirmed')) AS total_requests,
+                uniqExactIf(booking_id, event_type IN ('created', 'confirmed')) AS total_requests,
                 countIf(event_type = 'confirmed') AS confirmed_count,
                 countIf(event_type = 'cancelled') AS cancelled_count,
                 countIf(event_type = 'expired') AS expired_count,
@@ -57,8 +57,8 @@ async def get_summary(days: int = Query(default=30, ge=1, le=365)):
             WHERE event_time >= now() - INTERVAL {int(days)} DAY
         """
         row = client.query(sql).first_row
-        total_active = max(1, row[1] + row[2] + row[3])
-        cancel_rate = round((row[2] + row[3]) * 100.0 / total_active, 1) if (row[1] + row[2] + row[3]) else 0.0
+        total_finished = row[1] + row[2] + row[3]
+        cancel_rate = round((row[2] + row[3]) * 100.0 / total_finished, 1) if total_finished else 0.0
         return {
             "days": days,
             "total_requests": row[0],
@@ -88,7 +88,10 @@ async def get_resource_load(days: int = Query(default=30, ge=1, le=365)):
                 countIf(e.event_type = 'conflict_rejected') AS conflicts,
                 round(sumIf(e.duration_minutes, e.event_type = 'confirmed') / 60.0, 1) AS booked_hours
             FROM booking_events AS e
-            LEFT JOIN dim_resources FINAL AS r ON e.resource_id = r.resource_id
+            LEFT JOIN (
+                SELECT resource_id, name, resource_type
+                FROM dim_resources FINAL
+            ) AS r ON e.resource_id = r.resource_id
             WHERE e.event_time >= now() - INTERVAL {int(days)} DAY
             GROUP BY e.resource_id
             ORDER BY booked_hours DESC, confirmed_bookings DESC
